@@ -1,6 +1,6 @@
 # Shamwari Core
 
-> The service that holds the database credentials and the authoritative scope gate. Python and FastAPI, on Nyuchi infrastructure.
+> The authoritative scope and provenance gate on Nyuchi infrastructure. Rust migration in progress; the existing Python service remains live.
 
 [![Lint](https://github.com/shamwari-ai/shamwari-core/actions/workflows/lint.yml/badge.svg)](https://github.com/shamwari-ai/shamwari-core/actions/workflows/lint.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
@@ -13,61 +13,29 @@
 
 ## What it is
 
-This repository will own Shamwari Core. It does not own it yet.
+This repository is the Rust migration target for Shamwari Core. The existing Python API runs from the umbrella repository.
 
-`main` is the default branch and holds a licence, CI wiring and this file.
-The code is not here yet: the extraction will `git subtree split` `core/` **and** `db/` out of
-[`shamwari`](https://github.com/shamwari-ai/shamwari) and merge that history
-into `main`.
+The live source and its history remain in [`shamwari/core`](https://github.com/shamwari-ai/shamwari/tree/main/core). Preserve the existing API contract, schema history and tests while migrating; do not move live routes until parity is demonstrated.
 
-Core is the half of the architecture that is allowed to hold credentials.
-The edge Worker holds none; Core holds them all, and does not run on the
-edge. That is the line the whole two-service split is drawn along.
+Core holds no database credentials. The current umbrella Core calls the Nyuchi internal data API, which alone talks to databases. The Rust crate ports independent admission and provenance rules first; HTTP transport, independent personal-language classification, authentication, data API integration, contract tests and deployment are still outstanding.
 
-## What it serves
+Run `cargo test --locked`, `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings` to validate the first slice.
 
-| Endpoint              |                                                 |
-| --------------------- | ----------------------------------------------- |
-| `POST /auth/verify`   | API key verification, cached in the Worker's KV |
-| `POST /ground/search` | retrieval over the corpus                       |
-| `GET /guardrails`     | policy the Worker applies at the edge           |
-| `POST /sink/bulk`     | the queue consumer's destination                |
-| `GET /rollup`         | usage aggregates                                |
-| `GET /health`         | liveness                                        |
+## Current service contract
 
-Three more are **missing**, and
-[`shamwari-platform`](https://github.com/shamwari-ai/shamwari-platform) is
-blocked on all three. They should be added here _before_ that repo's build
-starts:
+The existing API runs from the umbrella and owns Ground retrieval, guardrails,
+provenance validation, the sink and health. The old Core API-key verification
+route is retained as a 501; key authentication is handled by the Nyuchi API.
+The Rust crate is not an HTTP service yet and does not claim these live routes.
 
-| Endpoint                | Status      |
-| ----------------------- | ----------- |
-| Key issuance            | **missing** |
-| Key revocation          | **missing** |
-| Per-key usage breakdown | **missing** |
-
-## `db/` comes with it — never on its own
-
-`ingest_ground.py` writes to both stores, and the schema is meaningless apart
-from the service that reads it. Extracting `db/` separately invites someone to
-run a migration nothing is testing against. The applied-migration record in
-`shamwari`'s `CLAUDE.md` must stay next to the code that depends on it.
-
-The two stores are not used by the same process. `main.py` — the API — talks
-to MongoDB through `motor`. `ingest_ground.py` — the corpus CLI — talks to
-both MongoDB and Postgres (`asyncpg`, against Supabase), because source
-licensing, `ground_eligible` and `mind_eligible` live in Postgres while the
-chunks live in Mongo.
-
-Ground's embeddings are locked to `@cf/baai/bge-m3` at **1024 dimensions**,
-which is what the vector index and the already-embedded corpus assume.
-`ingest_ground.py` hard-fails on a dimension mismatch rather than writing
-vectors nothing can query. Keep that behaviour.
+Database schema and ingest history remain in the umbrella. Preserve the
+1024-dimension Ground embedding contract and keep all database access behind
+the Nyuchi internal data API, rather than reviving legacy database drivers.
 
 ## Rule 1 is authoritative here
 
 `main.py::resolve_scope` is the authoritative half of the scope gate; the
-fail-fast half is `src/scope.ts` in
+fail-fast half is `src/scope.rs` in
 [`shamwari-gateway`](https://github.com/shamwari-ai/shamwari-gateway), which
 cannot override this one.
 
@@ -75,7 +43,7 @@ The two are implemented **independently on purpose**. Do not factor them into
 a shared package — that would leave the sovereignty claim resting on a single
 function. A vendored contract test asserting both agree is the intended fix.
 
-## Dependencies are hash-pinned
+## Transitional Python dependencies
 
 `requirements.txt` is generated by `pip-compile --generate-hashes` from
 `requirements.in` and **must never be hand-edited**. CI runs `check_lock.py`
