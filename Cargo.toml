@@ -1,0 +1,8 @@
+[package]
+name = "shamwari-core"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+description = "Authoritative Shamwari Core policy and internal service"
+publish = false
