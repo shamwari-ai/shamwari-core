@@ -17,7 +17,7 @@ This repository is the Rust migration target for Shamwari Core. The existing Pyt
 
 The live source and its history remain in [`shamwari/core`](https://github.com/shamwari-ai/shamwari/tree/main/core). Preserve the existing API contract, schema history and tests while migrating; do not move live routes until parity is demonstrated.
 
-Core holds no database credentials. The current umbrella Core calls the Nyuchi internal data API, which alone talks to databases. The Rust crate ports independent admission and provenance rules first; HTTP transport, independent personal-language classification, authentication, data API integration, contract tests and deployment are still outstanding.
+Core holds no database credentials. The current umbrella Core calls the Nyuchi internal data API, which alone talks to databases. The Rust crate ports independent admission and provenance rules first; The independent personal-language classifier and its ground admission wrapper are now ported against the existing 36-case Python/gateway fixture. The transport-independent Ground wire contract also validates the request, admits it before exposing a data API payload, and refuses any returned chunk with missing or mismatching scope. Strict JSON field types reject ambiguous coercion. HTTP transport, authentication, data API integration, full route contract tests and deployment remain outstanding.
 
 Run `cargo test --locked`, `cargo fmt --check` and `cargo clippy --locked --all-targets -- -D warnings` to validate the first slice.
 
