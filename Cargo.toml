@@ -6,3 +6,9 @@ rust-version = "1.100"
 license = "Apache-2.0"
 description = "Authoritative Shamwari Core policy and internal service"
 publish = false
+
+[dependencies]
+regex = { version = ">=1.13.1", default-features = false, features = ["std", "unicode"] }
+unicode-normalization = ">=0.1.26"
+
+serde_json = ">=1.0.154"

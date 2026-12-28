@@ -4,6 +4,8 @@
 //! full route and classifier parity is verified.
 
 pub mod execution;
+pub mod ground;
+pub mod personal;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scope {
@@ -64,6 +66,37 @@ pub fn admit_ground(
         return Err(GroundRefusal::EdgeEmbeddingForbidden);
     }
     Ok(requested)
+}
+
+/// Ground's authoritative decision; a gateway may only add a restriction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GroundDecision {
+    pub scope: Scope,
+    pub needs_own_information: bool,
+}
+
+/// Apply Core's independent classifier before admitting any embedding.
+pub fn classify_and_admit_ground(
+    query: &str,
+    requested: Scope,
+    destination: Destination,
+    granted: Option<&[Scope]>,
+    has_embedding: bool,
+    gateway_needs_own: bool,
+) -> Result<GroundDecision, GroundRefusal> {
+    let core_needs_own = personal::needs_own_information(query);
+    let scope = admit_ground(
+        requested,
+        destination,
+        granted,
+        has_embedding,
+        gateway_needs_own,
+        core_needs_own,
+    )?;
+    Ok(GroundDecision {
+        scope,
+        needs_own_information: core_needs_own || gateway_needs_own,
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
